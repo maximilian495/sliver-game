@@ -1,0 +1,1803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>SLIVER: Time-Slasher</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background-color: #030008;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            overflow: hidden;
+        }
+        .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+        /* Neon Glows */
+        .neon-text-cyan {
+            text-shadow: 0 0 10px rgba(6, 182, 212, 0.8), 0 0 20px rgba(6, 182, 212, 0.4);
+        }
+        .neon-text-pink {
+            text-shadow: 0 0 10px rgba(236, 72, 153, 0.8), 0 0 20px rgba(236, 72, 153, 0.4);
+        }
+        .neon-border-cyan {
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.5), inset 0 0 10px rgba(6, 182, 212, 0.3);
+        }
+        .neon-border-pink {
+            box-shadow: 0 0 15px rgba(236, 72, 153, 0.5), inset 0 0 10px rgba(236, 72, 153, 0.3);
+        }
+        /* Scrollbar styling for Shop list */
+        .cyber-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .cyber-scroll::-webkit-scrollbar-track {
+            background: rgba(30, 27, 75, 0.3);
+        }
+        .cyber-scroll::-webkit-scrollbar-thumb {
+            background: rgba(6, 182, 212, 0.5);
+            border-radius: 9999px;
+        }
+        /* Shake Animation */
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0); }
+            10%, 30%, 50%, 70%, 90% { transform: translate(-4px, -2px); }
+            20%, 40%, 60%, 80% { transform: translate(4px, 2px); }
+        }
+        .shake-screen {
+            animation: shake 0.2s cubic-bezier(.36,.07,.19,.97) both;
+        }
+    </style>
+</head>
+<body class="w-full h-screen flex flex-col items-center justify-center relative overflow-hidden">
+
+    <!-- CANVAS WRAPPER -->
+    <div id="game-container" class="relative w-full h-full max-w-md md:h-[92vh] md:rounded-3xl md:border-2 md:border-cyan-500/30 overflow-hidden bg-[#05020a] flex flex-col">
+        
+        <!-- Game HUD -->
+        <div id="hud" class="absolute top-0 left-0 w-full p-4 flex justify-between items-center z-10 pointer-events-none select-none">
+            <!-- Left: Health & Level -->
+            <div class="flex flex-col gap-1.5">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-pink-400 font-bold tracking-widest uppercase">HP</span>
+                    <div class="w-28 h-3 bg-pink-950/40 border border-pink-500/50 rounded-full overflow-hidden p-[2px]">
+                        <div id="hp-bar" class="w-full h-full bg-gradient-to-r from-pink-500 to-rose-400 rounded-full transition-all duration-100 shadow-[0_0_8px_rgba(236,72,153,0.8)]"></div>
+                    </div>
+                </div>
+                <!-- XP Bar -->
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-cyan-400 font-bold tracking-widest uppercase">XP</span>
+                    <div class="w-28 h-2 bg-cyan-950/40 border border-cyan-500/50 rounded-full overflow-hidden">
+                        <div id="xp-bar" class="w-0 h-full bg-cyan-400 shadow-[0_0_6px_rgba(6,182,212,0.8)] transition-all duration-100"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Score & Wave -->
+            <div class="text-right flex flex-col items-end">
+                <div class="font-orbitron text-xl font-bold text-cyan-400 neon-text-cyan" id="score-display">00000</div>
+                <div class="text-[10px] font-bold text-slate-400 tracking-wider" id="wave-display">WAVE 1</div>
+            </div>
+        </div>
+
+        <!-- Dynamic Warning indicator -->
+        <div id="screen-warning" class="absolute inset-0 bg-red-600/10 pointer-events-none opacity-0 transition-opacity duration-300 z-50"></div>
+
+        <!-- GAME CANVAS -->
+        <canvas id="gameCanvas" class="w-full h-full block bg-transparent"></canvas>
+
+        <!-- START SCREEN OVERLAY -->
+        <div id="start-overlay" class="absolute inset-0 bg-black/90 flex flex-col justify-between items-center p-6 z-30 text-center">
+            <div class="my-auto flex flex-col items-center w-full">
+                <div class="relative mb-2">
+                    <h1 class="font-orbitron text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-cyan-400 to-blue-600 tracking-tighter">
+                        SLIVER
+                    </h1>
+                    <div class="absolute -bottom-1 left-1/2 -translate-x-1/2 w-28 h-1 bg-pink-500 shadow-[0_0_10px_#ec4899]"></div>
+                </div>
+                <p class="text-pink-400 font-orbitron tracking-widest text-[10px] uppercase mb-4">TIME-SLASHER CYBER GRID</p>
+                
+                <!-- Cloud Scoreboard -->
+                <div class="grid grid-cols-3 gap-2 w-full max-w-xs mb-3 text-xs font-bold tracking-wider uppercase text-slate-400">
+                    <div class="p-2 bg-slate-950/80 border border-cyan-500/20 rounded-xl text-center">
+                        <div class="text-[8px] text-slate-500">Daily Best</div>
+                        <div id="record-daily" class="text-cyan-400 text-sm font-orbitron mt-0.5">00000</div>
+                    </div>
+                    <div class="p-2 bg-slate-950/80 border border-purple-500/20 rounded-xl text-center">
+                        <div class="text-[8px] text-slate-500">Points</div>
+                        <div id="total-points-display" class="text-yellow-400 text-sm font-orbitron mt-0.5">000</div>
+                    </div>
+                    <div class="p-2 bg-slate-950/80 border border-pink-500/20 rounded-xl text-center">
+                        <div class="text-[8px] text-slate-500">All-Time Best</div>
+                        <div id="record-alltime" class="text-pink-400 text-sm font-orbitron mt-0.5">00000</div>
+                    </div>
+                </div>
+
+                <!-- Cloud Sync Status -->
+                <div id="cloud-status" class="text-[10px] text-slate-500 mb-4 flex items-center justify-center gap-1.5 font-mono">
+                    <i class="fa-solid fa-circle-notch animate-spin text-cyan-400"></i> Linking Core Database...
+                </div>
+
+                <!-- Game Actions Row -->
+                <div class="flex gap-3 mb-6 w-full max-w-xs">
+                    <!-- Play Button -->
+                    <button id="btn-play" class="flex-1 py-3 bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-orbitron font-bold tracking-widest rounded-xl shadow-[0_0_15px_rgba(6,182,212,0.4)] hover:brightness-110 active:scale-95 transition-all text-sm uppercase flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-play text-xs"></i> Battle
+                    </button>
+                    <!-- Shop Button -->
+                    <button id="btn-open-shop" class="flex-1 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white font-orbitron font-bold tracking-widest rounded-xl shadow-[0_0_15px_rgba(236,72,153,0.4)] hover:brightness-110 active:scale-95 transition-all text-sm uppercase flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-store text-xs"></i> Armory
+                    </button>
+                </div>
+
+                <!-- Game Guide -->
+                <div class="bg-slate-900/40 border border-cyan-500/10 rounded-2xl p-4 mb-4 w-full max-w-xs text-left text-slate-300 text-xs space-y-2">
+                    <div class="flex items-start gap-2.5">
+                        <span class="w-4 h-4 bg-cyan-500/20 text-cyan-400 flex items-center justify-center rounded-full text-[10px] font-bold shrink-0 mt-0.5">1</span>
+                        <p><strong class="text-cyan-300">Drag & Hold</strong> to slow time and aim.</p>
+                    </div>
+                    <div class="flex items-start gap-2.5">
+                        <span class="w-4 h-4 bg-cyan-500/20 text-cyan-400 flex items-center justify-center rounded-full text-[10px] font-bold shrink-0 mt-0.5">2</span>
+                        <p><strong class="text-cyan-300">Release</strong> to dash. Slicing enemies earns Cyber Points.</p>
+                    </div>
+                    <div class="flex items-start gap-2.5">
+                        <span class="w-4 h-4 bg-cyan-500/20 text-cyan-400 flex items-center justify-center rounded-full text-[10px] font-bold shrink-0 mt-0.5">3</span>
+                        <p><strong class="text-pink-400">Armory Power-ups</strong> purchased with points remain permanent!</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="text-[9px] text-slate-600 font-mono tracking-wider">
+                CLOUD-SAVE SYNC ACTIVATED
+            </div>
+        </div>
+
+        <!-- THE 50 POWER-UP ARMORY/SHOP OVERLAY -->
+        <div id="shop-overlay" class="absolute inset-0 bg-black/95 z-40 flex flex-col p-5 hidden">
+            <!-- Shop Header -->
+            <div class="flex justify-between items-center mb-4 pb-2 border-b border-slate-800">
+                <div>
+                    <h2 class="font-orbitron text-xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-pink-500">CYBER ARMORY</h2>
+                    <p class="text-[10px] text-slate-400 uppercase tracking-widest font-bold">50 Permanent Augmentations</p>
+                </div>
+                <button id="btn-close-shop" class="w-8 h-8 rounded-full bg-slate-900 border border-slate-700 text-slate-300 flex items-center justify-center hover:bg-slate-800">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Currency Indicator -->
+            <div class="bg-slate-950 p-3 rounded-xl border border-yellow-500/30 flex justify-between items-center mb-4">
+                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Available Cyber Points</span>
+                <div class="flex items-center gap-1.5">
+                    <i class="fa-solid fa-circle-nodes text-yellow-400 animate-pulse text-xs"></i>
+                    <span id="shop-points-display" class="font-orbitron font-bold text-yellow-400 text-lg">0</span>
+                </div>
+            </div>
+
+            <!-- Category Tabs -->
+            <div class="flex gap-1 overflow-x-auto pb-2 mb-3 shrink-0" id="shop-tabs">
+                <button class="px-3 py-1 bg-cyan-500 text-black font-bold text-xs rounded-lg uppercase tracking-wider transition-all shadow-md shrink-0 tab-btn active" data-cat="Vitality">Vitals</button>
+                <button class="px-3 py-1 bg-slate-900 text-slate-300 font-bold text-xs rounded-lg uppercase tracking-wider transition-all hover:bg-slate-800 shrink-0 tab-btn" data-cat="Slash">Slash</button>
+                <button class="px-3 py-1 bg-slate-900 text-slate-300 font-bold text-xs rounded-lg uppercase tracking-wider transition-all hover:bg-slate-800 shrink-0 tab-btn" data-cat="Offense">Offense</button>
+                <button class="px-3 py-1 bg-slate-900 text-slate-300 font-bold text-xs rounded-lg uppercase tracking-wider transition-all hover:bg-slate-800 shrink-0 tab-btn" data-cat="Defense">Defense</button>
+                <button class="px-3 py-1 bg-slate-900 text-slate-300 font-bold text-xs rounded-lg uppercase tracking-wider transition-all hover:bg-slate-800 shrink-0 tab-btn" data-cat="System">System</button>
+            </div>
+
+            <!-- Power-up Card List -->
+            <div class="flex-1 overflow-y-auto pr-1 space-y-2.5 cyber-scroll" id="shop-item-list">
+                <!-- Dynamically Rendered Shop items -->
+            </div>
+        </div>
+
+        <!-- UPGRADE / LEVEL UP SCREEN -->
+        <div id="upgrade-overlay" class="absolute inset-0 bg-black/90 backdrop-blur-sm flex flex-col justify-center items-center p-6 z-40 hidden">
+            <h2 class="font-orbitron text-2xl font-black text-pink-500 neon-text-pink mb-1 tracking-wider uppercase">CORE UPGRADE</h2>
+            <p class="text-xs text-slate-400 font-bold mb-6">SELECT AN AUGMENTATION TO RESUME</p>
+            
+            <div class="w-full max-w-xs flex flex-col gap-3" id="upgrade-options">
+                <!-- Programmatic options generated here -->
+            </div>
+        </div>
+
+        <!-- GAME OVER SCREEN OVERLAY -->
+        <div id="gameover-overlay" class="absolute inset-0 bg-black/95 flex flex-col justify-center items-center p-8 z-30 text-center hidden">
+            <h2 class="font-orbitron text-4xl font-black text-rose-500 neon-text-pink mb-2">GRID REBOOTED</h2>
+            <p class="text-xs text-slate-400 font-bold tracking-widest uppercase mb-6">SYSTEM FAILURE: DAMAGE CRITICAL</p>
+
+            <div class="bg-slate-900/60 border border-rose-500/30 rounded-2xl p-6 mb-8 w-full max-w-xs flex flex-col gap-3">
+                <div class="flex justify-between border-b border-slate-800 pb-2">
+                    <span class="text-slate-400 text-sm">FINAL SCORE:</span>
+                    <span class="font-orbitron font-bold text-cyan-400" id="final-score">00000</span>
+                </div>
+                <div class="flex justify-between border-b border-slate-800 pb-2">
+                    <span class="text-slate-400 text-sm">MAX COMBO:</span>
+                    <span class="font-orbitron font-bold text-pink-400" id="final-combo">0</span>
+                </div>
+                <div class="flex justify-between border-b border-slate-800 pb-2">
+                    <span class="text-slate-400 text-sm">WAVES SURVIVED:</span>
+                    <span class="font-orbitron font-bold text-yellow-400" id="final-waves">0</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-yellow-400 text-sm font-bold">POINTS EARNED:</span>
+                    <span class="font-orbitron font-bold text-yellow-400" id="earned-points">00</span>
+                </div>
+            </div>
+
+            <!-- Restart Button -->
+            <button id="btn-restart" class="px-8 py-3 bg-gradient-to-r from-pink-500 to-rose-500 text-white font-orbitron font-bold tracking-widest rounded-xl shadow-[0_0_15px_rgba(236,72,153,0.5)] hover:brightness-110 active:scale-95 transition-all text-sm uppercase flex items-center gap-2">
+                <i class="fa-solid fa-arrows-rotate"></i> Re-enter Grid
+            </button>
+        </div>
+
+        <!-- Floating Hit Indicator / Combo notification element template -->
+        <div id="combo-alert" class="absolute left-1/2 top-24 -translate-x-1/2 font-orbitron font-extrabold text-2xl text-yellow-400 neon-text-pink pointer-events-none opacity-0 scale-50 transition-all duration-300 z-20">
+            COMBO X5
+        </div>
+
+    </div>
+
+    <!-- AUDIO ENGINE -->
+    <script>
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+            playLaser() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(800, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(80, this.ctx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.15);
+            }
+            playDash() {
+                if (!this.ctx) return;
+                const bufferSize = this.ctx.sampleRate * 0.15;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(400, this.ctx.currentTime);
+                filter.frequency.exponentialRampToValueAtTime(5000, this.ctx.currentTime + 0.15);
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start();
+            }
+            playExplosion() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(10, this.ctx.currentTime + 0.25);
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.3);
+            }
+            playHit() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1200, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(400, this.ctx.currentTime + 0.08);
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.08);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.08);
+            }
+            playPowerup() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const notes = [440, 554.37, 659.25, 880];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                    gain.gain.setValueAtTime(0, now);
+                    gain.gain.linearRampToValueAtTime(0.1, now + idx * 0.08 + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.2);
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.25);
+                });
+            }
+            playHurt() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(180, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(40, this.ctx.currentTime + 0.3);
+                gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.35);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.35);
+            }
+        }
+        const sfx = new SoundFX();
+    </script>
+
+    <!-- FIREBASE AND GAME ENGINE INTERACTION -->
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+        import { getFirestore, doc, setDoc, getDoc } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+        // ------------------ FIREBASE SECURITY ROUTING & SETUP ------------------
+        let db = null;
+        let auth = null;
+        let user = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        // Global Cyber Stats System
+        let dailyHighScore = 0;
+        let allTimeHighScore = 0;
+        let totalPoints = 0;
+        let unlockedPerks = []; // list of ids purchased from Armory
+
+        // 50 UNIQUE POWER-UP MATRIX DEFINITIONS
+        const shopPowerUps = [
+            // --- VITALITY (10) ---
+            { id: 'v1', name: 'Nanite Shell I', desc: 'Increases Maximum HP pool by 10 units.', cost: 100, category: 'Vitality', icon: 'fa-heart' },
+            { id: 'v2', name: 'Nanite Shell II', desc: 'Increases Maximum HP pool by 15 units.', cost: 250, category: 'Vitality', icon: 'fa-heart' },
+            { id: 'v3', name: 'Nanite Shell III', desc: 'Increases Maximum HP pool by 25 units.', cost: 500, category: 'Vitality', icon: 'fa-heart' },
+            { id: 'v4', name: 'Nano-Recon', desc: 'Regen 1 HP when entering Bullet-Time focus.', cost: 400, category: 'Vitality', icon: 'fa-user-clock' },
+            { id: 'v5', name: 'Shield Charge I', desc: '+2 seconds to base Energy Aegis duration.', cost: 600, category: 'Vitality', icon: 'fa-shield' },
+            { id: 'v6', name: 'Emergency Grid', desc: 'Begin every combat run with an active Aegis shield.', cost: 800, category: 'Vitality', icon: 'fa-triangle-exclamation' },
+            { id: 'v7', name: 'Second Loop', desc: 'Revive once with 30 HP when fatal code triggers.', cost: 1500, category: 'Vitality', icon: 'fa-rotate-left' },
+            { id: 'v8', name: 'Siphon Boost I', desc: '+5% heal triggers on Nano-Siphon.', cost: 700, category: 'Vitality', icon: 'fa-heart-circle-plus' },
+            { id: 'v9', name: 'Siphon Boost II', desc: '+10% heal triggers on Nano-Siphon.', cost: 1200, category: 'Vitality', icon: 'fa-heart-circle-bolt' },
+            { id: 'v10', name: 'Overcharged Capacitor', desc: 'Energy Shield can now sustain 2 hits.', cost: 2000, category: 'Vitality', icon: 'fa-battery-full' },
+
+            // --- SLASH (10) ---
+            { id: 's1', name: 'Blade Honing I', desc: '+5% Dash speed and recovery rates.', cost: 150, category: 'Slash', icon: 'fa-gauge-high' },
+            { id: 's2', name: 'Blade Honing II', desc: '+10% Dash speed and recovery rates.', cost: 300, category: 'Slash', icon: 'fa-bolt' },
+            { id: 's3', name: 'Gash Widener I', desc: '+10px physical slicing width on dashes.', cost: 400, category: 'Slash', icon: 'fa-arrows-left-right' },
+            { id: 's4', name: 'Gash Widener II', desc: '+20px physical slicing width on dashes.', cost: 800, category: 'Slash', icon: 'fa-expand' },
+            { id: 's5', name: 'Hyper-Focus I', desc: 'Time flows 20% slower during aiming stance.', cost: 500, category: 'Slash', icon: 'fa-hourglass' },
+            { id: 's6', name: 'Hyper-Focus II', desc: 'Time flows 40% slower during aiming stance.', cost: 1000, category: 'Slash', icon: 'fa-hourglass-start' },
+            { id: 's7', name: 'Vector Range I', desc: '+20px maximum aiming slash distance.', cost: 450, category: 'Slash', icon: 'fa-arrows-to-eye' },
+            { id: 's8', name: 'Vector Range II', desc: '+40px maximum aiming slash distance.', cost: 900, category: 'Slash', icon: 'fa-maximize' },
+            { id: 's9', name: 'Ghost Step', desc: 'Dashing leaves temporary decoys behind.', cost: 1200, category: 'Slash', icon: 'fa-user-ninja' },
+            { id: 's10', name: 'Quantum Sliver', desc: '10% chance to immediately defeat normal targets.', cost: 2500, category: 'Slash', icon: 'fa-wand-magic-sparkles' },
+
+            // --- OFFENSE (10) ---
+            { id: 'o1', name: 'Shockwave Radius I', desc: '+15px Impact Nova explosion scale.', cost: 350, category: 'Offense', icon: 'fa-circle-dot' },
+            { id: 'o2', name: 'Shockwave Radius II', desc: '+30px Impact Nova explosion scale.', cost: 700, category: 'Offense', icon: 'fa-bullseye' },
+            { id: 'o3', name: 'Static Charge', desc: 'Dashes emit 3 explosive spark bursts.', cost: 500, category: 'Offense', icon: 'fa-charging-station' },
+            { id: 'o4', name: 'Overcharge Nova', desc: 'Novas pushback forces are amplified.', cost: 850, category: 'Offense', icon: 'fa-explosion' },
+            { id: 'o5', name: 'Laser Burn', desc: 'Dashing trail burns targets for damage over time.', cost: 1000, category: 'Offense', icon: 'fa-fire-flame-curved' },
+            { id: 'o6', name: 'Sub-Zero Frost', desc: 'Slashed enemies are slowed down by 40% for 3s.', cost: 1100, category: 'Offense', icon: 'fa-snowflake' },
+            { id: 'o7', name: 'Singularity Core', desc: 'Shockwaves pull targets inwards instead of outward.', cost: 1400, category: 'Offense', icon: 'fa-compress' },
+            { id: 'o8', name: 'Chain Tesla', desc: 'Deflected shots fire homing bolts at targets.', cost: 1600, category: 'Offense', icon: 'fa-plug' },
+            { id: 'o9', name: 'Anti-Matter Gash', desc: 'Slash trail lines persist on screen longer.', cost: 1500, category: 'Offense', icon: 'fa-wave-square' },
+            { id: 'o10', name: 'Grid Cataclysm', desc: 'Dashing creates full grid lightning visual sparks.', cost: 3000, category: 'Offense', icon: 'fa-meteor' },
+
+            // --- DEFENSE (10) ---
+            { id: 'd1', name: 'Deflect Shield I', desc: '+10px bullet deflection box size.', cost: 200, category: 'Defense', icon: 'fa-hand' },
+            { id: 'd2', name: 'Deflect Shield II', desc: '+20px bullet deflection box size.', cost: 450, category: 'Defense', icon: 'fa-shield-halved' },
+            { id: 'd3', name: 'Absorb Engine', desc: 'Deflecting projectiles grants +5 XP instantly.', cost: 600, category: 'Defense', icon: 'fa-battery-quarter' },
+            { id: 'd4', name: 'Reactive Armor', desc: 'Getting hurt triggers an emergency Nova push.', cost: 800, category: 'Defense', icon: 'fa-shield-heart' },
+            { id: 'd5', name: 'Phasing Matrix', desc: 'Gain +0.5s of protection after taking hits.', cost: 950, category: 'Defense', icon: 'fa-compass' },
+            { id: 'd6', name: 'Deflect Battery', desc: 'Deflecting projectiles heals 1 HP directly.', cost: 1200, category: 'Defense', icon: 'fa-kit-medical' },
+            { id: 'd7', name: 'Mirror Protocol', desc: 'Deflected shots fire directly back at shooters.', cost: 1800, category: 'Defense', icon: 'fa-arrows-spin' },
+            { id: 'd8', name: 'Kinetic Armor', desc: 'Absorb 10% of contact collision damage.', cost: 1500, category: 'Defense', icon: 'fa-person-shield' },
+            { id: 'd9', name: 'Aegis Loop', desc: 'Surviving any Wave triggers a brief shield.', cost: 1600, category: 'Defense', icon: 'fa-shield-cat' },
+            { id: 'd10', name: 'Lethal Dodge', desc: 'Dodge a fatal blow completely once per run.', cost: 2500, category: 'Defense', icon: 'fa-angles-up' },
+
+            // --- SYSTEM (10) ---
+            { id: 'e1', name: 'Optimizer I', desc: 'Multiply all incoming XP gains by +10%.', cost: 250, category: 'System', icon: 'fa-microchip' },
+            { id: 'e2', name: 'Optimizer II', desc: 'Multiply all incoming XP gains by +20%.', cost: 500, category: 'System', icon: 'fa-server' },
+            { id: 'e3', name: 'Glitch Hacker', desc: 'Earn 15% more Cyber Points from game scores.', cost: 600, category: 'System', icon: 'fa-user-gear' },
+            { id: 'e4', name: 'Magnet Core I', desc: 'Widen experience orb attraction collection range.', cost: 750, category: 'System', icon: 'fa-magnet' },
+            { id: 'e5', name: 'Wave Rewards', desc: 'Receive +10 HP bonus after surviving each Wave.', cost: 850, category: 'System', icon: 'fa-plus' },
+            { id: 'e6', name: 'Data Sorter', desc: 'Gain 1 reroll on level upgrade lists.', cost: 1000, category: 'System', icon: 'fa-rotate' },
+            { id: 'e7', name: 'Tactical Clock', desc: 'Slightly faster reaction speed inside focus.', cost: 1100, category: 'System', icon: 'fa-stopwatch' },
+            { id: 'e8', name: 'Core Synchrony', desc: 'Unify Score and experience multipliers.', cost: 1700, category: 'System', icon: 'fa-arrows-down-to-people' },
+            { id: 'e9', name: 'Lucky Hack', desc: 'Increase chance of rarer Level-up upgrades.', cost: 2000, category: 'System', icon: 'fa-clover' },
+            { id: 'e10', name: 'Infinite Grid', desc: 'Convert 100% of final score into total points.', cost: 4000, category: 'System', icon: 'fa-infinity' }
+        ];
+
+        // Exponential Backoff Retry Pattern for Cloud Operations
+        async function fetchWithRetry(fn, retries = 5, delay = 1000) {
+            for (let i = 0; i < retries; i++) {
+                try {
+                    return await fn();
+                } catch (err) {
+                    if (i === retries - 1) throw err;
+                    await new Promise(res => setTimeout(res, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        // Initialize Firebase safely
+        function initFirebase() {
+            try {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    db = getFirestore(app);
+
+                    // Authentication Step (Rule 3)
+                    const initAuth = async () => {
+                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                            await signInWithCustomToken(auth, __initial_auth_token);
+                        } else {
+                            await signInAnonymously(auth);
+                        }
+                    };
+
+                    initAuth().catch(() => {
+                        updateCloudUIStatus("Offline Mode (Active locally)");
+                    });
+
+                    onAuthStateChanged(auth, (currentUser) => {
+                        user = currentUser;
+                        if (user) {
+                            loadCloudScores();
+                        }
+                    });
+                } else {
+                    updateCloudUIStatus("Offline Mode (Active locally)");
+                }
+            } catch (err) {
+                console.error("Firebase init failed: ", err);
+                updateCloudUIStatus("Offline Mode (Active locally)");
+            }
+        }
+
+        function updateCloudUIStatus(text, error = false) {
+            const statusEl = document.getElementById('cloud-status');
+            if (!statusEl) return;
+            if (error) {
+                statusEl.innerHTML = `<span class="text-rose-400 font-bold"><i class="fa-solid fa-triangle-exclamation"></i> ${text}</span>`;
+            } else if (text.includes("Linked") || text.includes("Synced")) {
+                statusEl.innerHTML = `<span class="text-emerald-400 font-bold"><i class="fa-solid fa-circle-check text-emerald-400"></i> ${text}</span>`;
+            } else {
+                statusEl.innerHTML = `<span class="text-slate-400"><i class="fa-solid fa-circle-notch animate-spin text-cyan-400"></i> ${text}</span>`;
+            }
+        }
+
+        // Format Date to reset daily record at midnight local time
+        function getTodayDateString() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        // Load Saves from Firestore (Rule 1: Private Path saves)
+        async function loadCloudScores() {
+            if (!user || !db) return;
+            updateCloudUIStatus("Fetching Core Data...");
+
+            const docRef = doc(db, 'artifacts', appId, 'users', user.uid, 'saves', 'userdata');
+            
+            try {
+                const docSnap = await fetchWithRetry(() => getDoc(docRef));
+                const today = getTodayDateString();
+
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    allTimeHighScore = data.allTimeHighScore || 0;
+                    totalPoints = data.totalPoints || 0;
+                    unlockedPerks = data.unlockedPerks || [];
+                    
+                    // Daily refresh evaluation
+                    if (data.lastActiveDate === today) {
+                        dailyHighScore = data.dailyHighScore || 0;
+                    } else {
+                        dailyHighScore = 0; // Fresh day!
+                    }
+                } else {
+                    allTimeHighScore = 0;
+                    dailyHighScore = 0;
+                    totalPoints = 0;
+                    unlockedPerks = [];
+                }
+
+                updateCloudUIStatus("Grid Linked successfully!");
+                updateScoreboardUI();
+                renderShopItems();
+            } catch (err) {
+                console.error("Error reading saved game: ", err);
+                updateCloudUIStatus("Error Syncing Scores", true);
+            }
+        }
+
+        // Save Saves to Firestore (Rule 1: Private Path saves)
+        async function saveCloudScores() {
+            if (!user || !db) return;
+            updateCloudUIStatus("Syncing cyber-saves...");
+
+            const docRef = doc(db, 'artifacts', appId, 'users', user.uid, 'saves', 'userdata');
+            const today = getTodayDateString();
+
+            const payload = {
+                allTimeHighScore: allTimeHighScore,
+                dailyHighScore: dailyHighScore,
+                totalPoints: totalPoints,
+                unlockedPerks: unlockedPerks,
+                lastActiveDate: today
+            };
+
+            try {
+                await fetchWithRetry(() => setDoc(docRef, payload, { merge: true }));
+                updateCloudUIStatus("Grid Synced successfully!");
+            } catch (err) {
+                console.error("Error writing cloud score: ", err);
+                updateCloudUIStatus("Sync Failed", true);
+            }
+        }
+
+        function updateScoreboardUI() {
+            const dailyEl = document.getElementById('record-daily');
+            const alltimeEl = document.getElementById('record-alltime');
+            const ptsEl = document.getElementById('total-points-display');
+            const shopPtsEl = document.getElementById('shop-points-display');
+
+            if (dailyEl) dailyEl.textContent = String(dailyHighScore).padStart(5, '0');
+            if (alltimeEl) alltimeEl.textContent = String(allTimeHighScore).padStart(5, '0');
+            if (ptsEl) ptsEl.textContent = String(totalPoints);
+            if (shopPtsEl) shopPtsEl.textContent = String(totalPoints);
+        }
+
+        // RENDER THE 50 POWER-UP ITEMS
+        let activeCategory = 'Vitality';
+
+        function renderShopItems() {
+            const container = document.getElementById('shop-item-list');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const filtered = shopPowerUps.filter(p => p.category === activeCategory);
+
+            filtered.forEach(perk => {
+                const isUnlocked = unlockedPerks.includes(perk.id);
+                const canAfford = totalPoints >= perk.cost;
+
+                const card = document.createElement('div');
+                card.className = `p-3 rounded-xl border flex items-center justify-between gap-3 transition-all ${
+                    isUnlocked 
+                    ? 'bg-emerald-950/20 border-emerald-500/30' 
+                    : 'bg-slate-900/40 border-slate-800'
+                }`;
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-slate-950 flex items-center justify-center border ${
+                            isUnlocked ? 'border-emerald-500/40 text-emerald-400' : 'border-slate-800 text-slate-400'
+                        }">
+                            <i class="fa-solid ${perk.icon} text-sm"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-xs ${isUnlocked ? 'text-emerald-400' : 'text-slate-200'} tracking-wide font-orbitron">${perk.name}</h4>
+                            <p class="text-[10px] text-slate-400 leading-normal mt-0.5">${perk.desc}</p>
+                        </div>
+                    </div>
+                    <div>
+                        ${isUnlocked 
+                            ? `<span class="px-2.5 py-1 bg-emerald-500/20 border border-emerald-500/50 text-emerald-400 rounded-lg text-[9px] font-bold uppercase tracking-wider">Active</span>`
+                            : `<button class="btn-buy px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase font-orbitron tracking-wider transition-all ${
+                                canAfford 
+                                ? 'bg-yellow-500 text-slate-950 hover:scale-105 active:scale-95 shadow-md shadow-yellow-500/20' 
+                                : 'bg-slate-900 text-slate-600 border border-slate-800 cursor-not-allowed'
+                              }" data-id="${perk.id}" ${!canAfford ? 'disabled' : ''}>
+                                ${perk.cost} Pts
+                              </button>`
+                        }
+                    </div>
+                `;
+
+                // Set buy click handler
+                const buyBtn = card.querySelector('.btn-buy');
+                if (buyBtn && canAfford) {
+                    buyBtn.onclick = () => {
+                        buyPerk(perk.id, perk.cost);
+                    };
+                }
+
+                container.appendChild(card);
+            });
+        }
+
+        async function buyPerk(id, cost) {
+            if (totalPoints < cost || unlockedPerks.includes(id)) return;
+            totalPoints -= cost;
+            unlockedPerks.push(id);
+            sfx.playPowerup();
+            
+            updateScoreboardUI();
+            renderShopItems();
+            await saveCloudScores();
+        }
+
+        // Tab events
+        document.querySelectorAll('.tab-btn').forEach(tab => {
+            tab.onclick = (e) => {
+                document.querySelectorAll('.tab-btn').forEach(b => {
+                    b.classList.remove('bg-cyan-500', 'text-black', 'active');
+                    b.classList.add('bg-slate-900', 'text-slate-300');
+                });
+                tab.classList.remove('bg-slate-900', 'text-slate-300');
+                tab.classList.add('bg-cyan-500', 'text-black', 'active');
+                activeCategory = tab.dataset.cat;
+                renderShopItems();
+            };
+        });
+
+        // Open/Close Shop handlers
+        document.getElementById('btn-open-shop').onclick = () => {
+            document.getElementById('shop-overlay').classList.remove('hidden');
+            renderShopItems();
+        };
+        document.getElementById('btn-close-shop').onclick = () => {
+            document.getElementById('shop-overlay').classList.add('hidden');
+        };
+
+        // ------------------ GAME ENGINE CODE ------------------
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('game-container');
+
+        let isPlaying = false;
+        let score = 0;
+        let timeDilation = 1.0;
+        let wave = 1;
+        let maxCombo = 0;
+        let currentCombo = 0;
+        let comboResetTimer = 0;
+        let waveState = 'READY';
+        let waveTimer = 0;
+
+        function resizeCanvas() {
+            const rect = container.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        let inputActive = false;
+        let startPos = { x: 0, y: 0 };
+        let currentPos = { x: 0, y: 0 };
+
+        const player = {
+            x: canvas.width / 2,
+            y: canvas.height * 0.7,
+            radius: 12,
+            baseSpeed: 14,
+            speed: 14,
+            hp: 100,
+            maxHp: 100,
+            xp: 0,
+            maxXp: 100,
+            level: 1,
+            dashX: 0,
+            dashY: 0,
+            isDashing: false,
+            dashDuration: 0,
+            dashMaxDuration: 12,
+            dashCooldown: 0,
+            trail: [],
+            shieldActive: false,
+            shieldExpiry: 0,
+            perks: {
+                multislash: 1,
+                deflectChance: 0,
+                shockwave: false,
+                siphon: 0
+            },
+            extraLives: 0,
+            doubleShieldCount: 0
+        };
+
+        // Apply Purchased Armory Perks on run start
+        function applyArmoryPerks() {
+            // Reset player parameters back to absolute baseline
+            player.maxHp = 100;
+            player.baseSpeed = 14;
+            player.perks.multislash = 1;
+            player.perks.siphon = 0;
+            player.perks.shockwave = false;
+            player.extraLives = 0;
+            player.shieldActive = false;
+
+            // Health augmentations
+            if (unlockedPerks.includes('v1')) player.maxHp += 10;
+            if (unlockedPerks.includes('v2')) player.maxHp += 15;
+            if (unlockedPerks.includes('v3')) player.maxHp += 25;
+            if (unlockedPerks.includes('v6')) {
+                player.shieldActive = true;
+                player.shieldExpiry = Date.now() + 999999; // long base block
+            }
+            if (unlockedPerks.includes('v7')) player.extraLives = 1;
+            if (unlockedPerks.includes('v8')) player.perks.siphon += 0.05;
+            if (unlockedPerks.includes('v9')) player.perks.siphon += 0.10;
+
+            // Speed & Range scaling
+            if (unlockedPerks.includes('s1')) player.baseSpeed += 1;
+            if (unlockedPerks.includes('s2')) player.baseSpeed += 2;
+            
+            player.hp = player.maxHp;
+        }
+
+        let enemies = [];
+        let bullets = [];
+        let particles = [];
+        let shockwaves = [];
+
+        const upgrades = [
+            {
+                id: 'shield',
+                title: 'ENERGY AEGIS',
+                desc: 'Gain a temporary shield that absorbs any single hit.',
+                icon: 'fa-shield-halved',
+                color: 'from-blue-500 to-cyan-500',
+                action: () => {
+                    player.shieldActive = true;
+                    let duration = 15000;
+                    if (unlockedPerks.includes('v5')) duration += 2000;
+                    player.shieldExpiry = Date.now() + duration;
+                    sfx.playPowerup();
+                }
+            },
+            {
+                id: 'broad_slash',
+                title: 'PLASMA GASH',
+                desc: 'Increases the cutting width of your dash attack.',
+                icon: 'fa-wind',
+                color: 'from-pink-500 to-purple-500',
+                action: () => {
+                    player.perks.multislash += 1;
+                    sfx.playPowerup();
+                }
+            },
+            {
+                id: 'siphon',
+                title: 'NANO-SIPHON',
+                desc: '15% chance to heal on destroying targets.',
+                icon: 'fa-heart-pulse',
+                color: 'from-emerald-500 to-green-500',
+                action: () => {
+                    player.perks.siphon += 0.15;
+                    sfx.playPowerup();
+                }
+            },
+            {
+                id: 'shockwave',
+                title: 'IMPACT NOVA',
+                desc: 'Create a powerful shockwave ring after every slash.',
+                icon: 'fa-expand',
+                color: 'from-amber-500 to-yellow-500',
+                action: () => {
+                    player.perks.shockwave = true;
+                    sfx.playPowerup();
+                }
+            }
+        ];
+
+        const waveDesigns = [
+            { normal: 6, shooter: 0, bomber: 0, boss: false },
+            { normal: 8, shooter: 2, bomber: 0, boss: false },
+            { normal: 10, shooter: 4, bomber: 1, boss: false },
+            { normal: 12, shooter: 5, bomber: 3, boss: false },
+            { normal: 0, shooter: 0, bomber: 0, boss: true },
+            { normal: 15, shooter: 8, bomber: 4, boss: false },
+            { normal: 18, shooter: 10, bomber: 6, boss: false },
+            { normal: 0, shooter: 0, bomber: 0, boss: true }
+        ];
+
+        function createExplosion(x, y, color, count = 12) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 2 + Math.random() * 5;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    radius: 2 + Math.random() * 3,
+                    color: color,
+                    alpha: 1,
+                    decay: 0.02 + Math.random() * 0.03
+                });
+            }
+        }
+
+        function getCoords(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function handleStart(e) {
+            if (!isPlaying) return;
+            sfx.init();
+            const coords = getCoords(e);
+            inputActive = true;
+            startPos = coords;
+            currentPos = coords;
+
+            // Tactical clock & Focus adjustments
+            let dilationRatio = 0.08;
+            if (unlockedPerks.includes('s5')) dilationRatio = 0.06;
+            if (unlockedPerks.includes('s6')) dilationRatio = 0.04;
+            if (unlockedPerks.includes('e7')) dilationRatio = 0.12; // slightly faster reaction option
+            timeDilation = dilationRatio; 
+
+            // Nano-Recon (Health gain on slow focus)
+            if (unlockedPerks.includes('v4') && Math.random() < 0.2) {
+                player.hp = Math.min(player.maxHp, player.hp + 1);
+                const hpBar = document.getElementById('hp-bar');
+                if (hpBar) hpBar.style.width = `${(player.hp / player.maxHp) * 100}%`;
+            }
+        }
+
+        function handleMove(e) {
+            if (!inputActive) return;
+            currentPos = getCoords(e);
+        }
+
+        function handleEnd(e) {
+            if (!inputActive) return;
+            inputActive = false;
+            timeDilation = 1.0; 
+
+            const dx = startPos.x - currentPos.x;
+            const dy = startPos.y - currentPos.y;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist > 15) {
+                let maxRange = 180 + player.level * 10;
+                if (unlockedPerks.includes('s7')) maxRange += 20;
+                if (unlockedPerks.includes('s8')) maxRange += 40;
+
+                const finalDist = Math.min(dist, maxRange);
+                const angle = Math.atan2(dy, dx);
+
+                player.dashX = player.x + Math.cos(angle) * finalDist;
+                player.dashY = player.y + Math.sin(angle) * finalDist;
+
+                player.dashX = Math.max(player.radius, Math.min(canvas.width - player.radius, player.dashX));
+                player.dashY = Math.max(player.radius, Math.min(canvas.height - player.radius, player.dashY));
+
+                player.isDashing = true;
+                player.dashDuration = player.dashMaxDuration;
+                sfx.playDash();
+
+                player.trail.push({ x: player.x, y: player.y });
+
+                // Ghost Step Decoy particles
+                if (unlockedPerks.includes('s9')) {
+                    createExplosion(player.x, player.y, 'rgba(6, 182, 212, 0.4)', 5);
+                }
+                // Static Charge sparks
+                if (unlockedPerks.includes('o3')) {
+                    for (let i = 0; i < 3; i++) {
+                        const sAngle = Math.random() * Math.PI * 2;
+                        bullets.push({
+                            x: player.x,
+                            y: player.y,
+                            vx: Math.cos(sAngle) * 6,
+                            vy: Math.sin(sAngle) * 6,
+                            radius: 3,
+                            color: '#eab308',
+                            friendly: true
+                        });
+                    }
+                }
+            }
+        }
+
+        canvas.addEventListener('mousedown', handleStart);
+        canvas.addEventListener('mousemove', handleMove);
+        window.addEventListener('mouseup', handleEnd);
+
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handleStart(e);
+        }, { passive: false });
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            handleMove(e);
+        }, { passive: false });
+        window.addEventListener('touchend', (e) => {
+            handleEnd(e);
+        });
+
+        function shakeScreen() {
+            container.classList.add('shake-screen');
+            setTimeout(() => {
+                container.classList.remove('shake-screen');
+            }, 200);
+        }
+
+        function flashDamageIndicator() {
+            const warning = document.getElementById('screen-warning');
+            if (warning) {
+                warning.style.opacity = '1';
+                setTimeout(() => { warning.style.opacity = '0'; }, 200);
+            }
+        }
+
+        function updateScore(pts) {
+            let mult = 1.0;
+            if (unlockedPerks.includes('e8')) mult += 0.15;
+            if (unlockedPerks.includes('e10')) mult += 0.50;
+            score += Math.floor(pts * mult);
+            const display = document.getElementById('score-display');
+            if (display) display.textContent = String(score).padStart(5, '0');
+        }
+
+        function spawnEnemy(type = 'normal') {
+            const radius = type === 'boss' ? 32 : (type === 'bomber' ? 14 : 10);
+            let x, y;
+            if (Math.random() < 0.5) {
+                x = Math.random() < 0.5 ? -radius : canvas.width + radius;
+                y = Math.random() * canvas.height;
+            } else {
+                x = Math.random() * canvas.width;
+                y = Math.random() < 0.5 ? -radius : canvas.height + radius;
+            }
+
+            const enemy = {
+                id: Math.random().toString(36),
+                x: x,
+                y: y,
+                radius: radius,
+                type: type,
+                hp: type === 'boss' ? 150 + wave * 50 : (type === 'bomber' ? 1 : 2),
+                maxHp: type === 'boss' ? 150 + wave * 50 : (type === 'bomber' ? 1 : 2),
+                speed: type === 'bomber' ? 2.5 : (type === 'boss' ? 0.8 : 1.4),
+                shootCooldown: type === 'shooter' ? 120 + Math.random() * 60 : 0,
+                color: type === 'boss' ? '#ec4899' : (type === 'bomber' ? '#eab308' : '#a855f7'),
+                pulse: 0
+            };
+            enemies.push(enemy);
+        }
+
+        function startWave() {
+            waveState = 'PLAYING';
+            const waveDisplay = document.getElementById('wave-display');
+            if (waveDisplay) waveDisplay.textContent = `WAVE ${wave}`;
+            
+            const design = waveDesigns[Math.min(wave - 1, waveDesigns.length - 1)];
+            
+            if (design.boss) {
+                spawnEnemy('boss');
+            } else {
+                const countNormal = design.normal || (6 + wave * 2);
+                const countShooter = design.shooter !== undefined ? design.shooter : Math.floor(wave * 1.5);
+                const countBomber = design.bomber !== undefined ? design.bomber : Math.floor(wave / 2);
+
+                for (let i = 0; i < countNormal; i++) setTimeout(() => spawnEnemy('normal'), i * 300);
+                for (let i = 0; i < countShooter; i++) setTimeout(() => spawnEnemy('shooter'), i * 500 + 400);
+                for (let i = 0; i < countBomber; i++) setTimeout(() => spawnEnemy('bomber'), i * 800 + 1000);
+            }
+        }
+
+        function notifyCombo(cnt) {
+            const comboEl = document.getElementById('combo-alert');
+            if (!comboEl) return;
+            comboEl.textContent = `COMBO X${cnt}`;
+            comboEl.style.opacity = '1';
+            comboEl.style.transform = 'translate(-50%, -10px) scale(1.1)';
+            setTimeout(() => {
+                comboEl.style.opacity = '0';
+                comboEl.style.transform = 'translate(-50%, 0) scale(0.5)';
+            }, 800);
+        }
+
+        function gainXp(amt) {
+            let mult = 1.0;
+            if (unlockedPerks.includes('e1')) mult += 0.10;
+            if (unlockedPerks.includes('e2')) mult += 0.20;
+            if (unlockedPerks.includes('e8')) mult += 0.15;
+            
+            player.xp += Math.floor(amt * mult);
+            if (player.xp >= player.maxXp) {
+                player.xp -= player.maxXp;
+                player.level += 1;
+                player.maxXp = Math.floor(player.maxXp * 1.3);
+                triggerUpgradeSelect();
+            }
+            const xpBar = document.getElementById('xp-bar');
+            if (xpBar) xpBar.style.width = `${(player.xp / player.maxXp) * 100}%`;
+        }
+
+        function triggerUpgradeSelect() {
+            timeDilation = 0.0; 
+            const optionsContainer = document.getElementById('upgrade-options');
+            if (!optionsContainer) return;
+            optionsContainer.innerHTML = '';
+
+            const shuffled = [...upgrades].sort(() => 0.5 - Math.random()).slice(0, 3);
+            
+            shuffled.forEach(upg => {
+                const btn = document.createElement('button');
+                btn.className = "w-full p-4 bg-slate-900 border border-cyan-500/30 hover:border-cyan-400 rounded-xl text-left flex items-center gap-4 transition-all hover:scale-[1.02] active:scale-95";
+                btn.innerHTML = `
+                    <div class="w-12 h-12 rounded-lg bg-gradient-to-br ${upg.color} flex items-center justify-center text-white text-lg shrink-0">
+                        <i class="fa-solid ${upg.icon}"></i>
+                    </div>
+                    <div class="flex-1">
+                        <h4 class="font-orbitron font-bold text-sm text-cyan-300 tracking-wide">${upg.title}</h4>
+                        <p class="text-[11px] text-slate-400 leading-snug mt-0.5">${upg.desc}</p>
+                    </div>
+                `;
+                btn.onclick = () => {
+                    upg.action();
+                    const upgradeOverlay = document.getElementById('upgrade-overlay');
+                    if (upgradeOverlay) upgradeOverlay.classList.add('hidden');
+                    timeDilation = 1.0; 
+                };
+                optionsContainer.appendChild(btn);
+            });
+
+            const upgradeOverlay = document.getElementById('upgrade-overlay');
+            if (upgradeOverlay) upgradeOverlay.classList.remove('hidden');
+        }
+
+        function damagePlayer(amt) {
+            if (player.isDashing) return; 
+            if (player.shieldActive) {
+                player.shieldActive = false; 
+                sfx.playHit();
+                return;
+            }
+
+            // Contact Kinetic Armor scaling
+            let finalAmt = amt;
+            if (unlockedPerks.includes('d8')) finalAmt *= 0.90;
+
+            player.hp -= Math.floor(finalAmt);
+            sfx.playHurt();
+            flashDamageIndicator();
+            shakeScreen();
+
+            // Reactive Armor Nova on damage
+            if (unlockedPerks.includes('d4')) {
+                shockwaves.push({
+                    x: player.x,
+                    y: player.y,
+                    radius: 10,
+                    maxRadius: 100,
+                    speed: 5,
+                    alpha: 1
+                });
+            }
+
+            // Phasing Matrix brief invulnerability window
+            if (unlockedPerks.includes('d5')) {
+                player.isDashing = true;
+                player.dashDuration = 15; // invisible shield dash state frames
+                player.dashX = player.x;
+                player.dashY = player.y;
+            }
+
+            if (player.hp <= 0) {
+                // Second Loop / Lethal Dodge Check
+                if (player.extraLives > 0) {
+                    player.extraLives--;
+                    player.hp = 30;
+                    createExplosion(player.x, player.y, '#eab308', 25);
+                } else if (unlockedPerks.includes('d10')) {
+                    // Consumes glitch bypass once per run
+                    unlockedPerks = unlockedPerks.filter(id => id !== 'd10');
+                    player.hp = 10;
+                    createExplosion(player.x, player.y, '#ec4899', 20);
+                } else {
+                    player.hp = 0;
+                    endGame();
+                }
+            }
+
+            const hpBar = document.getElementById('hp-bar');
+            if (hpBar) hpBar.style.width = `${(player.hp / player.maxHp) * 100}%`;
+        }
+
+        function endGame() {
+            isPlaying = false;
+            
+            // Score to Cyber Points accumulation
+            let pointConvertRatio = 0.20; // convert 20% score to points
+            if (unlockedPerks.includes('e3')) pointConvertRatio += 0.15;
+            if (unlockedPerks.includes('e10')) pointConvertRatio = 1.00; // 100% conversion
+
+            const earnedPts = Math.floor(score * pointConvertRatio);
+            totalPoints += earnedPts;
+
+            // Check Highscores
+            let newRecord = false;
+            if (score > allTimeHighScore) {
+                allTimeHighScore = score;
+                newRecord = true;
+            }
+            if (score > dailyHighScore) {
+                dailyHighScore = score;
+                newRecord = true;
+            }
+
+            updateScoreboardUI();
+            saveCloudScores();
+
+            const finalScore = document.getElementById('final-score');
+            const finalCombo = document.getElementById('final-combo');
+            const finalWaves = document.getElementById('final-waves');
+            const earnedPointsEl = document.getElementById('earned-points');
+            const gameoverOverlay = document.getElementById('gameover-overlay');
+
+            if (finalScore) finalScore.textContent = score;
+            if (finalCombo) finalCombo.textContent = maxCombo;
+            if (finalWaves) finalWaves.textContent = wave - 1;
+            if (earnedPointsEl) earnedPointsEl.textContent = earnedPts;
+            if (gameoverOverlay) gameoverOverlay.classList.remove('hidden');
+        }
+
+        function resetGame() {
+            score = 0;
+            wave = 1;
+            maxCombo = 0;
+            currentCombo = 0;
+            enemies = [];
+            bullets = [];
+            particles = [];
+            shockwaves = [];
+            
+            player.x = canvas.width / 2;
+            player.y = canvas.height * 0.7;
+            player.xp = 0;
+            player.maxXp = 100;
+            player.level = 1;
+            player.isDashing = false;
+            
+            // Reapply purchased shop powers on run launch
+            applyArmoryPerks();
+
+            player.perks = {
+                multislash: 1,
+                deflectChance: 0,
+                shockwave: false,
+                siphon: 0
+            };
+
+            // Double Gash upgrade width overrides
+            if (unlockedPerks.includes('s3')) player.perks.multislash += 0.5;
+            if (unlockedPerks.includes('s4')) player.perks.multislash += 1.0;
+
+            updateScore(0);
+            const hpBar = document.getElementById('hp-bar');
+            const xpBar = document.getElementById('xp-bar');
+            const waveDisplay = document.getElementById('wave-display');
+            const gameoverOverlay = document.getElementById('gameover-overlay');
+
+            if (hpBar) hpBar.style.width = '100%';
+            if (xpBar) xpBar.style.width = '0%';
+            if (waveDisplay) waveDisplay.textContent = `WAVE ${wave}`;
+            if (gameoverOverlay) gameoverOverlay.classList.add('hidden');
+            
+            isPlaying = true;
+            startWave();
+        }
+
+        function loop() {
+            update();
+            render();
+            requestAnimationFrame(loop);
+        }
+
+        function update() {
+            if (!isPlaying) return;
+
+            if (enemies.length === 0 && waveState === 'PLAYING') {
+                waveState = 'COMPLETED';
+                waveTimer = 60; 
+
+                // Wave rewards & Aegis Loop checks
+                if (unlockedPerks.includes('e5')) {
+                    player.hp = Math.min(player.maxHp, player.hp + 10);
+                }
+                if (unlockedPerks.includes('d9')) {
+                    player.shieldActive = true;
+                    player.shieldExpiry = Date.now() + 5000;
+                }
+            }
+
+            if (waveState === 'COMPLETED') {
+                waveTimer -= 1 * timeDilation;
+                if (waveTimer <= 0) {
+                    wave += 1;
+                    startWave();
+                }
+            }
+
+            if (currentCombo > 0) {
+                comboResetTimer -= 1 * timeDilation;
+                if (comboResetTimer <= 0) {
+                    if (currentCombo > maxCombo) maxCombo = currentCombo;
+                    currentCombo = 0;
+                }
+            }
+
+            if (player.shieldActive && Date.now() > player.shieldExpiry) {
+                player.shieldActive = false;
+            }
+
+            if (player.isDashing) {
+                const dashStepX = (player.dashX - player.x) / player.dashDuration;
+                const dashStepY = (player.dashY - player.y) / player.dashDuration;
+
+                const nextX = player.x + dashStepX;
+                const nextY = player.y + dashStepY;
+
+                // Deflection expansion upgrades
+                let baseDeflectRadius = 15;
+                if (unlockedPerks.includes('d1')) baseDeflectRadius += 10;
+                if (unlockedPerks.includes('d2')) baseDeflectRadius += 20;
+
+                bullets.forEach((b, idx) => {
+                    if (b.friendly) return; // ignore friendly sparks
+                    const distToTravelLine = distToSegment({ x: b.x, y: b.y }, { x: player.x, y: player.y }, { x: nextX, y: nextY });
+                    if (distToTravelLine < b.radius + baseDeflectRadius * player.perks.multislash) {
+                        createExplosion(b.x, b.y, b.color, 4);
+                        bullets.splice(idx, 1);
+                        sfx.playHit();
+                        updateScore(5);
+
+                        // Absorb Engine
+                        if (unlockedPerks.includes('d3')) gainXp(5);
+                        // Deflect Battery
+                        if (unlockedPerks.includes('d6')) {
+                            player.hp = Math.min(player.maxHp, player.hp + 1);
+                        }
+                        // Mirror Protocol (Reflect shots back at enemies)
+                        if (unlockedPerks.includes('d7')) {
+                            bullets.push({
+                                x: b.x,
+                                y: b.y,
+                                vx: -b.vx * 1.5,
+                                vy: -b.vy * 1.5,
+                                radius: 4,
+                                color: '#06b6d4',
+                                friendly: true
+                            });
+                        }
+                        // Chain Tesla triggers
+                        if (unlockedPerks.includes('o8')) {
+                            const enemy = enemies[0];
+                            if (enemy) {
+                                const tAngle = Math.atan2(enemy.y - b.y, enemy.x - b.x);
+                                bullets.push({
+                                    x: b.x,
+                                    y: b.y,
+                                    vx: Math.cos(tAngle) * 7,
+                                    vy: Math.sin(tAngle) * 7,
+                                    radius: 3,
+                                    color: '#06b6d4',
+                                    friendly: true
+                                });
+                            }
+                        }
+                    }
+                });
+
+                let hitsThisFrame = 0;
+                enemies.forEach((e) => {
+                    const distToTravelLine = distToSegment({ x: e.x, y: e.y }, { x: player.x, y: player.y }, { x: nextX, y: nextY });
+                    if (distToTravelLine < e.radius + baseDeflectRadius * player.perks.multislash) {
+                        
+                        // Quantum Sliver (Instant Kill chance)
+                        if (unlockedPerks.includes('s10') && e.type !== 'boss' && Math.random() < 0.1) {
+                            e.hp = 0;
+                        } else {
+                            e.hp -= 1;
+                        }
+
+                        sfx.playHit();
+                        createExplosion(e.x, e.y, e.color, 8);
+                        
+                        // Sub-Zero Freeze
+                        if (unlockedPerks.includes('o6')) {
+                            e.speed = e.speed * 0.6;
+                        }
+
+                        if (e.hp <= 0) {
+                            hitsThisFrame++;
+                            if (player.perks.siphon > 0 && Math.random() < player.perks.siphon) {
+                                player.hp = Math.min(player.maxHp, player.hp + 5);
+                                const hpBar = document.getElementById('hp-bar');
+                                if (hpBar) hpBar.style.width = `${(player.hp / player.maxHp) * 100}%`;
+                            }
+                        }
+                    }
+                });
+
+                if (hitsThisFrame > 0) {
+                    currentCombo += hitsThisFrame;
+                    comboResetTimer = 90; 
+                    if (currentCombo >= 3) {
+                        notifyCombo(currentCombo);
+                    }
+                    updateScore(10 * currentCombo);
+                    gainXp(12 * currentCombo);
+                }
+
+                player.x = nextX;
+                player.y = nextY;
+                player.dashDuration--;
+
+                if (player.dashDuration <= 0) {
+                    player.isDashing = false;
+                    if (player.perks.shockwave) {
+                        let novaRadius = 80;
+                        if (unlockedPerks.includes('o1')) novaRadius += 15;
+                        if (unlockedPerks.includes('o2')) novaRadius += 30;
+
+                        shockwaves.push({
+                            x: player.x,
+                            y: player.y,
+                            radius: 10,
+                            maxRadius: novaRadius,
+                            speed: 4,
+                            alpha: 1
+                        });
+                        sfx.playExplosion();
+                    }
+                }
+            }
+
+            enemies.forEach((e, idx) => {
+                if (e.hp <= 0) {
+                    sfx.playExplosion();
+                    createExplosion(e.x, e.y, e.color, 16);
+                    enemies.splice(idx, 1);
+                    updateScore(50);
+                    gainXp(15);
+                }
+            });
+
+            shockwaves.forEach((sw, idx) => {
+                sw.radius += sw.speed * timeDilation;
+                sw.alpha = 1 - (sw.radius / sw.maxRadius);
+
+                enemies.forEach(e => {
+                    const d = Math.hypot(e.x - sw.x, e.y - sw.y);
+                    if (d < sw.radius + e.radius && d > sw.radius - 15) {
+                        
+                        // Overcharge Nova damage boost
+                        if (unlockedPerks.includes('o4')) {
+                            e.hp -= 0.25 * timeDilation;
+                        } else {
+                            e.hp -= 0.1 * timeDilation; 
+                        }
+
+                        const angle = Math.atan2(e.y - sw.y, e.x - sw.x);
+                        // Singularity pull logic vs normal Nova pushback
+                        if (unlockedPerks.includes('o7')) {
+                            e.x -= Math.cos(angle) * 2 * timeDilation;
+                            e.y -= Math.sin(angle) * 2 * timeDilation;
+                        } else {
+                            e.x += Math.cos(angle) * 3 * timeDilation;
+                            e.y += Math.sin(angle) * 3 * timeDilation;
+                        }
+                    }
+                });
+
+                if (sw.radius >= sw.maxRadius) {
+                    shockwaves.splice(idx, 1);
+                }
+            });
+
+            enemies.forEach(e => {
+                e.pulse += 0.05 * timeDilation;
+                const angle = Math.atan2(player.y - e.y, player.x - e.x);
+
+                if (e.type === 'boss') {
+                    e.x += Math.cos(angle) * e.speed * timeDilation;
+                    e.y += Math.sin(angle) * e.speed * timeDilation;
+
+                    e.shootCooldown -= 1 * timeDilation;
+                    if (e.shootCooldown <= 0) {
+                        for (let i = 0; i < 8; i++) {
+                            const bulletAngle = angle + (i - 3.5) * 0.25;
+                            bullets.push({
+                                x: e.x,
+                                y: e.y,
+                                vx: Math.cos(bulletAngle) * 3,
+                                vy: Math.sin(bulletAngle) * 3,
+                                radius: 5,
+                                color: '#ec4899'
+                            });
+                        }
+                        sfx.playLaser();
+                        e.shootCooldown = 180;
+                    }
+                } else if (e.type === 'shooter') {
+                    const distToPlayer = Math.hypot(player.x - e.x, player.y - e.y);
+                    
+                    // Experience Magnet field attraction pull adjustments
+                    let pullDistance = 180;
+                    if (unlockedPerks.includes('e4')) pullDistance += 60;
+
+                    if (distToPlayer > pullDistance) {
+                        e.x += Math.cos(angle) * e.speed * timeDilation;
+                        e.y += Math.sin(angle) * e.speed * timeDilation;
+                    } else if (distToPlayer < 120) {
+                        e.x -= Math.cos(angle) * e.speed * timeDilation;
+                        e.y -= Math.sin(angle) * e.speed * timeDilation;
+                    }
+
+                    e.shootCooldown -= 1 * timeDilation;
+                    if (e.shootCooldown <= 0) {
+                        bullets.push({
+                            x: e.x,
+                            y: e.y,
+                            vx: Math.cos(angle) * 4,
+                            vy: Math.sin(angle) * 4,
+                            radius: 4,
+                            color: '#a855f7'
+                        });
+                        sfx.playLaser();
+                        e.shootCooldown = 150 + Math.random() * 50;
+                    }
+                } else {
+                    e.x += Math.cos(angle) * e.speed * timeDilation;
+                    e.y += Math.sin(angle) * e.speed * timeDilation;
+                }
+
+                // Laser Trail Burn damage
+                if (unlockedPerks.includes('o5') && player.trail.length > 0) {
+                    const lastStep = player.trail[player.trail.length - 1];
+                    const distToTrail = Math.hypot(e.x - lastStep.x, e.y - lastStep.y);
+                    if (distToTrail < 40) {
+                        e.hp -= 0.05 * timeDilation;
+                    }
+                }
+
+                const d = Math.hypot(player.x - e.x, player.y - e.y);
+                if (d < player.radius + e.radius) {
+                    if (e.type === 'bomber') {
+                        e.hp = 0;
+                        damagePlayer(25);
+                    } else if (e.type === 'boss') {
+                        damagePlayer(30);
+                    } else {
+                        damagePlayer(15);
+                        e.x -= Math.cos(angle) * 30;
+                        e.y -= Math.sin(angle) * 30;
+                    }
+                }
+            });
+
+            bullets.forEach((b, idx) => {
+                b.x += b.vx * timeDilation;
+                b.y += b.vy * timeDilation;
+
+                // Only hit player if shot is hostile
+                if (!b.friendly) {
+                    const dist = Math.hypot(player.x - b.x, player.y - b.y);
+                    if (dist < player.radius + b.radius) {
+                        damagePlayer(10);
+                        bullets.splice(idx, 1);
+                    }
+                } else {
+                    // Friendly spark attacks enemies
+                    enemies.forEach(e => {
+                        const distToEnemy = Math.hypot(e.x - b.x, e.y - b.y);
+                        if (distToEnemy < e.radius + b.radius) {
+                            e.hp -= 0.5;
+                            createExplosion(b.x, b.y, '#06b6d4', 3);
+                            bullets.splice(idx, 1);
+                        }
+                    });
+                }
+
+                if (b.x < 0 || b.x > canvas.width || b.y < 0 || b.y > canvas.height) {
+                    bullets.splice(idx, 1);
+                }
+            });
+
+            particles.forEach((p, idx) => {
+                if (p.type === 'slash-line') {
+                    // Persisting anti-matter lines
+                    let decayMult = 1.0;
+                    if (unlockedPerks.includes('o9')) decayMult = 0.5;
+                    p.alpha -= p.decay * decayMult * timeDilation;
+                    if (p.alpha <= 0) particles.splice(idx, 1);
+                } else {
+                    p.x += p.vx * timeDilation;
+                    p.y += p.vy * timeDilation;
+                    p.alpha -= p.decay * timeDilation;
+                    if (p.alpha <= 0) particles.splice(idx, 1);
+                }
+            });
+        }
+
+        function distToSegment(p, v, w) {
+            const l2 = dist2(v, w);
+            if (l2 === 0) return dist2(p, v);
+            let t = ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2;
+            t = Math.max(0, Math.min(1, t));
+            return Math.sqrt(dist2(p, { x: v.x + t * (w.x - v.x), y: v.y + t * (w.y - v.y) }));
+        }
+        function dist2(v, w) { return Math.pow(v.x - w.x, 2) + Math.pow(v.y - w.y, 2); }
+
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const gridScale = 30;
+            ctx.strokeStyle = 'rgba(6, 182, 212, 0.04)';
+            ctx.lineWidth = 1;
+            for (let x = 0; x < canvas.width; x += gridScale) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+                ctx.stroke();
+            }
+            for (let y = 0; y < canvas.height; y += gridScale) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+
+            // Optional full-grid visual lightning spark hacks
+            if (unlockedPerks.includes('o10') && Math.random() < 0.02) {
+                ctx.strokeStyle = 'rgba(236, 72, 153, 0.08)';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(0, Math.random() * canvas.height);
+                ctx.lineTo(canvas.width, Math.random() * canvas.height);
+                ctx.stroke();
+            }
+
+            if (inputActive && isPlaying) {
+                const dx = startPos.x - currentPos.x;
+                const dy = startPos.y - currentPos.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist > 15) {
+                    let maxRange = 180 + player.level * 10;
+                    if (unlockedPerks.includes('s7')) maxRange += 20;
+                    if (unlockedPerks.includes('s8')) maxRange += 40;
+
+                    const finalDist = Math.min(dist, maxRange);
+                    const angle = Math.atan2(dy, dx);
+
+                    const targetX = player.x + Math.cos(angle) * finalDist;
+                    const targetY = player.y + Math.sin(angle) * finalDist;
+
+                    ctx.beginPath();
+                    ctx.arc(player.x, player.y, maxRange, 0, Math.PI * 2);
+                    ctx.strokeStyle = 'rgba(6, 182, 212, 0.08)';
+                    ctx.lineWidth = 1.5;
+                    ctx.setLineDash([4, 4]);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    ctx.beginPath();
+                    ctx.moveTo(player.x, player.y);
+                    ctx.lineTo(targetX, targetY);
+                    ctx.strokeStyle = 'rgba(6, 182, 212, 0.8)';
+                    ctx.shadowColor = 'rgba(6, 182, 212, 0.5)';
+                    ctx.shadowBlur = 10;
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+                    ctx.shadowBlur = 0; 
+
+                    const prepAngle = angle + Math.PI / 2;
+                    const prepOffset = 12 * player.perks.multislash;
+                    ctx.beginPath();
+                    ctx.moveTo(player.x + Math.cos(prepAngle) * prepOffset, player.y + Math.sin(prepAngle) * prepOffset);
+                    ctx.lineTo(targetX + Math.cos(prepAngle) * prepOffset, targetY + Math.sin(prepAngle) * prepOffset);
+                    ctx.moveTo(player.x - Math.cos(prepAngle) * prepOffset, player.y - Math.sin(prepAngle) * prepOffset);
+                    ctx.lineTo(targetX - Math.cos(prepAngle) * prepOffset, targetY - Math.sin(prepAngle) * prepOffset);
+                    ctx.strokeStyle = 'rgba(236, 72, 153, 0.15)';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.arc(targetX, targetY, 6, 0, Math.PI * 2);
+                    ctx.fillStyle = '#ec4899';
+                    ctx.fill();
+                }
+            }
+
+            particles.forEach(p => {
+                if (p.type === 'slash-line') {
+                    ctx.strokeStyle = `rgba(236, 72, 153, ${p.alpha})`;
+                    ctx.lineWidth = p.width;
+                    ctx.lineCap = 'round';
+                    ctx.shadowColor = '#ec4899';
+                    ctx.shadowBlur = 15;
+                    ctx.beginPath();
+                    ctx.moveTo(p.x1, p.y1);
+                    ctx.lineTo(p.x2, p.y2);
+                    ctx.stroke();
+                    ctx.shadowBlur = 0;
+                }
+            });
+
+            shockwaves.forEach(sw => {
+                ctx.beginPath();
+                ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(234, 179, 8, ${sw.alpha})`;
+                ctx.lineWidth = 3;
+                ctx.shadowColor = '#eab308';
+                ctx.shadowBlur = 10;
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+            });
+
+            particles.forEach(p => {
+                if (p.type !== 'slash-line') {
+                    ctx.fillStyle = p.color;
+                    ctx.globalAlpha = p.alpha;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.globalAlpha = 1.0;
+                }
+            });
+
+            bullets.forEach(b => {
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+                ctx.fillStyle = b.color;
+                ctx.shadowColor = b.color;
+                ctx.shadowBlur = 8;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            });
+
+            enemies.forEach(e => {
+                ctx.save();
+                ctx.shadowColor = e.color;
+                ctx.shadowBlur = 10;
+                ctx.fillStyle = e.color;
+
+                if (e.type === 'boss') {
+                    ctx.beginPath();
+                    const sides = 8;
+                    const phase = e.pulse;
+                    for (let i = 0; i < sides; i++) {
+                        const angle = phase + (i * Math.PI * 2) / sides;
+                        const x = e.x + Math.cos(angle) * e.radius;
+                        const y = e.y + Math.sin(angle) * e.radius;
+                        if (i === 0) ctx.moveTo(x, y);
+                        else ctx.lineTo(x, y);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+
+                    const barW = 50;
+                    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+                    ctx.fillRect(e.x - barW / 2, e.y - e.radius - 12, barW, 4);
+                    ctx.fillStyle = '#ec4899';
+                    ctx.fillRect(e.x - barW / 2, e.y - e.radius - 12, barW * (e.hp / e.maxHp), 4);
+                } 
+                else if (e.type === 'bomber') {
+                    ctx.beginPath();
+                    const spikes = 3;
+                    const phase = e.pulse * 2;
+                    for (let i = 0; i < spikes * 2; i++) {
+                        const r = (i % 2 === 0) ? e.radius : e.radius / 2;
+                        const angle = phase + (i * Math.PI) / spikes;
+                        const x = e.x + Math.cos(angle) * r;
+                        const y = e.y + Math.sin(angle) * r;
+                        if (i === 0) ctx.moveTo(x, y);
+                        else ctx.lineTo(x, y);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                } 
+                else if (e.type === 'shooter') {
+                    ctx.beginPath();
+                    ctx.rect(e.x - e.radius, e.y - e.radius, e.radius * 2, e.radius * 2);
+                    ctx.fill();
+                } 
+                else {
+                    ctx.beginPath();
+                    const phase = e.pulse;
+                    for (let i = 0; i < 3; i++) {
+                        const angle = phase + (i * Math.PI * 2) / 3;
+                        const x = e.x + Math.cos(angle) * e.radius;
+                        const y = e.y + Math.sin(angle) * e.radius;
+                        if (i === 0) ctx.moveTo(x, y);
+                        else ctx.lineTo(x, y);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            });
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#06b6d4';
+            ctx.shadowColor = '#06b6d4';
+            ctx.shadowBlur = 15;
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.radius * 0.4, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+
+            if (player.shieldActive) {
+                ctx.beginPath();
+                ctx.arc(player.x, player.y, player.radius + 10, 0, Math.PI * 2);
+                ctx.strokeStyle = '#3b82f6';
+                ctx.lineWidth = 2.5;
+                ctx.shadowColor = '#3b82f6';
+                ctx.shadowBlur = 10;
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        // Initialize HUD setups
+        document.getElementById('btn-play').addEventListener('click', () => {
+            const overlay = document.getElementById('start-overlay');
+            if (overlay) overlay.classList.add('hidden');
+            sfx.init();
+            resetGame();
+            loop();
+        });
+
+        document.getElementById('btn-restart').addEventListener('click', () => {
+            resetGame();
+        });
+
+        // Initialize Firebase Setup
+        initFirebase();
+
+    </script>
+</body>
+</html>
